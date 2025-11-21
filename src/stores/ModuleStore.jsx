@@ -45,6 +45,21 @@ class ModuleStore {
     });
   }
 
+  updateModule(id, updatedData) {
+    const index = this.modules.findIndex((m) => m.id === id);
+    if (index !== -1) {
+      this.modules[index] = {
+        ...this.modules[index],
+        ...updatedData,
+        updatedAt: new Date().toISOString()
+      };
+    }
+  }
+
+  deleteModule(id) {
+    this.modules = this.modules.filter((m) => m.id !== id);
+  }
+
   setLoading(state) {
     this.loading = state;
   }
