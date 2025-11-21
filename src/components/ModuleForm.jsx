@@ -1,3 +1,4 @@
+// src/components/ModuleForm.jsx
 import React from "react";
 import {
   Dialog,
@@ -8,7 +9,6 @@ import {
   TextField,
   MenuItem,
   IconButton,
-  Chip,
   Box
 } from "@mui/material";
 import { Formik, FieldArray } from "formik";
@@ -17,7 +17,8 @@ import CloseIcon from "@mui/icons-material/Close";
 import store from "../stores/ModuleStore";
 import mcaSubjects from "../data/mcaSubjects";
 
-export default function ModuleForm({ open, onClose }) {
+export default function ModuleForm({ open, onClose, editingModule }) {
+  // default values for create mode
   const initial = {
     subject: "",
     moduleName: "",
@@ -29,10 +30,26 @@ export default function ModuleForm({ open, onClose }) {
     batch: store.batches[0] || ""
   };
 
+  // if editingModule is present, use that as initial values
+  const initialValues = editingModule
+    ? {
+        subject: editingModule.subject || "",
+        moduleName: editingModule.moduleName || "",
+        topics: editingModule.topics && editingModule.topics.length > 0 ? editingModule.topics : [""],
+        dateFrom: editingModule.dateFrom || "",
+        dateTo: editingModule.dateTo || "",
+        title: editingModule.title || "",
+        numQuestions: editingModule.numQuestions || 3,
+        batch: editingModule.batch || store.batches[0] || ""
+      }
+    : initial;
+
   const schema = Yup.object({
     subject: Yup.string().required("Required"),
     moduleName: Yup.string().required("Required"),
-    topics: Yup.array().of(Yup.string().required("Topic required")).min(1, "Add at least one topic"),
+    topics: Yup.array()
+      .of(Yup.string().required("Topic required"))
+      .min(1, "Add at least one topic"),
     dateFrom: Yup.date().required("Start date required"),
     dateTo: Yup.date()
       .min(Yup.ref("dateFrom"), "End date must be after start")
@@ -42,32 +59,51 @@ export default function ModuleForm({ open, onClose }) {
     batch: Yup.string().required("Required")
   });
 
+  const isEditMode = !!editingModule;
+
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>
-        Create Weekly AI Quiz Module
+        {isEditMode ? "Edit Weekly AI Quiz Module" : "Create Weekly AI Quiz Module"}
         <IconButton onClick={onClose} sx={{ position: "absolute", right: 8, top: 8 }}>
           <CloseIcon />
         </IconButton>
       </DialogTitle>
 
       <Formik
-        initialValues={initial}
+        enableReinitialize
+        initialValues={initialValues}
         validationSchema={schema}
         onSubmit={(values, { setSubmitting, resetForm }) => {
           store.setLoading(true);
+
           // simulate server wait
           setTimeout(() => {
-            store.addModule(values);
+            if (isEditMode) {
+              // update existing module
+              store.updateModule(editingModule.id, values);
+              store.setToast({ severity: "success", message: "Module updated" });
+            } else {
+              // create new module
+              store.addModule(values);
+              store.setToast({ severity: "success", message: "Module created" });
+            }
+
             store.setLoading(false);
-            store.setToast({ severity: "success", message: "Module created" });
             setSubmitting(false);
             resetForm();
             onClose();
           }, 900);
         }}
       >
-        {({ values, errors, touched, handleChange, handleSubmit, isSubmitting }) => (
+        {({
+          values,
+          errors,
+          touched,
+          handleChange,
+          handleSubmit,
+          isSubmitting
+        }) => (
           <>
             <DialogContent dividers>
               <TextField
@@ -114,7 +150,10 @@ export default function ModuleForm({ open, onClose }) {
                             helperText={touched.topics?.[i] && errors.topics?.[i]}
                             error={!!(touched.topics?.[i] && errors.topics?.[i])}
                           />
-                          <IconButton onClick={() => remove(i)} disabled={values.topics.length === 1}>
+                          <IconButton
+                            onClick={() => remove(i)}
+                            disabled={values.topics.length === 1}
+                          >
                             <CloseIcon />
                           </IconButton>
                         </Box>
@@ -197,7 +236,13 @@ export default function ModuleForm({ open, onClose }) {
                 Cancel
               </Button>
               <Button onClick={handleSubmit} variant="contained" disabled={isSubmitting}>
-                {isSubmitting ? "Saving..." : "Create Module"}
+                {isSubmitting
+                  ? isEditMode
+                    ? "Updating..."
+                    : "Saving..."
+                  : isEditMode
+                  ? "Update Module"
+                  : "Create Module"}
               </Button>
             </DialogActions>
           </>
